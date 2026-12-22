@@ -21,9 +21,9 @@ TypeScript, Node.js, Next.js, React, PostgreSQL, Redis
 - AI agents that answer a small business's customers on WhatsApp, book appointments and take payments, using tool calling and RAG, and hand off to a person when they should.
 - Approved by Meta as a WhatsApp Tech Provider.
 - Stripe and Mercado Pago payments, built so a retry never charges twice.
-- 1,000+ automated tests in CI, and a security audit where I found and fixed an account-takeover flaw.
+- 1,000+ automated tests in CI, and a full security audit of data isolation, sign-in and dependencies.
 
-The code is private. [How it's built and what the audit found](https://github.com/joshua-angulo/joshua-angulo/blob/main/luckagents.md).
+The code is private. [How it's built and audited](https://github.com/joshua-angulo/joshua-angulo/blob/main/luckagents.md).
 
 ## City of Lynwood, California (2024, contract)
 
