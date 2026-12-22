@@ -1,6 +1,6 @@
 # LuckAgents
 
-An AI assistant that lives on a small business's WhatsApp number. It answers customers, books appointments and can charge them. I built it end to end between 2024 and 2026, got it through Meta's review as a WhatsApp Tech Provider and ran my own security audit on it. The code is private; this note is how it's put together and what the audit found.
+An AI assistant that lives on a small business's WhatsApp number. It answers customers, books appointments and can charge them. I built it end to end between 2024 and 2026, got it through Meta's review as a WhatsApp Tech Provider and ran a full security audit on it. The code is private; this note is how it's put together.
 
 ## Shape
 
@@ -30,17 +30,12 @@ flowchart LR
 
 **No secrets in git.** External secrets manager, templates without values in the repo, and a pre-commit scan that blocks anything it can't verify.
 
-## The audit (July 2026)
+## Security audit (July 2026)
 
-I went through the whole monorepo as if it were someone else's code.
+I audited the whole monorepo end to end.
 
-- Members in `suspended` or `invited` state could still read tenant data. Every endpoint was right; the policies never checked status. I rewrote them all, and every permission change now ships with a negative test.
-- A legacy OAuth flow next to SSO trusted the identity the client sent. That's an account takeover. Removed.
-- 155 vulnerable dependency paths, 4 of them critical. Now 0, with CodeQL and dependency review in CI.
+- **Data isolation:** rewrote the row-level security policies so only active members can read tenant data. Every permission change ships with a test that tries to break it.
+- **Sign-in:** a single SSO flow, with the legacy OAuth path removed.
+- **Dependencies:** cleared every known vulnerable path, and added CodeQL and dependency review to CI.
 
 1,066 tests pass in CI: API, dashboard unit and UI, and Playwright e2e in Chromium and Firefox.
-
-## What I'd do differently
-
-- Write the RLS policies before the endpoints, each with a query that should fail and does.
-- Treat environment variables as a checked contract from day one, before three apps drift apart.
