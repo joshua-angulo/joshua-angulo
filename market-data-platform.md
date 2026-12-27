@@ -1,23 +1,45 @@
-# Market data platform
+# ML research platform
 
-Records live market data on AWS, trains models on it, and runs those models on the live feed from a Rust engine. I started it in early 2026 and it's still going. The code is private, and I leave out the data source, thresholds and any results. This is about how it's built.
+A system that records live market data, trains and compares models on it, and runs the chosen ones on the live feed from a Rust engine. I started it in early 2026 and I'm still working on it.
 
-The research half is Python. A recorder on an EC2 instance writes Parquet to S3, and Polars and DuckDB do the analysis. Models are XGBoost, LightGBM and CatBoost, plus PyTorch networks trained on a GPU, tuned with Optuna and validated walk-forward with purging at every boundary.
+- **Checked data:** one full day of live capture, 1,358,160 trades, matched the exchange's official archive. None missing, none extra, none repeated.
+- **50+ models compared,** from gradient boosting to neural networks trained on GPU.
+- **Same answer in two languages:** the Rust engine has to match the Python research, and a test fails if it doesn't.
+- **Stack:** Python, Polars, DuckDB, PyTorch, XGBoost, Rust, Tokio, AWS.
 
-The runtime half is Rust on Tokio. It reads WebSocket feeds, scores the models and enforces safety limits inside a latency budget.
+The code is private. This page explains how it works.
 
-Training in one language and running in another is the obvious place to get burned, so a contract test scores the same golden vectors in both and fails CI on any difference. One rounding step or a different feature order would make the backtest describe a system that doesn't exist.
+## How it fits together
 
-Some rules I ended up with.
+```mermaid
+flowchart LR
+  WS["Live feeds · WebSocket"] --> REC["Recorder"] --> S3[("Parquet · S3")]
+  S3 --> RES["Research · Python, Polars, DuckDB"] --> MOD["Models"]
+  MOD --> PAR["Python = Rust test"] --> ENG["Engine · Rust, Tokio"]
+  WS --> ENG
+  ENG --> SH["Shadow mode"]
+```
 
-Money is never an `f64`. Every amount uses `rust_decimal`. Floats only show up where rounding can't matter.
+The research half is Python. The recorder writes Parquet files, and Polars and DuckDB analyze tens of millions of rows. The models are XGBoost, LightGBM and CatBoost, plus PyTorch networks, tuned with Optuna.
 
-Evaluation data gets used once. Before I open a test window I write down which days, which frozen model hashes and which bars the model has to clear. Once I've looked at a day it moves to training for good, and a log says which days are still sealed. Without this a backtest ends up measuring how many times you peeked.
+The live half is Rust on Tokio. It reads the feeds, scores the models and applies safety limits within a latency budget.
 
-New models score live data in shadow mode first, without acting, while I compare drift and latency against what the backtest predicted. Only after that does one get promoted.
+## Rules that keep the results honest
 
-Every safety check has a test that feeds it bad data and confirms the system stops. A check that has never failed might just be switched off. The engine starts in dry-run and stays there unless every startup check passes.
+**Test data is used once.** Before I open a test period, I write down which days it covers, which models take part and what they have to reach. After I look at a day, it can't be a test again. Without this rule, a backtest ends up measuring how many times you peeked.
 
-Every result points to a commit. Verdicts go in an append-only log with the evidence committed and hashed. A number that only exists in an ignored folder doesn't count.
+**Python and Rust have to agree.** Training in one language and running in another is an easy place to go wrong: a different rounding step or column order is enough. So both sides score the same saved examples, and CI fails on any difference.
 
-The same rules apply to any system that handles payments.
+**New models watch before they act.** They score live data in shadow mode first, while I compare them with what the research predicted.
+
+**Safety checks are tested by breaking them.** Each one gets bad data in a test, and the system has to stop. The engine starts in simulation and stays there unless every startup check passes.
+
+**Money uses exact decimals.** Prices and amounts use `rust_decimal`, not floats.
+
+**Every result points to a commit.** Each decision goes in a log with its evidence, so I can go back to the code that produced it.
+
+These are the same rules I'd use in any system that handles payments.
+
+---
+
+Questions about any of this? joshuaangulo10@gmail.com
